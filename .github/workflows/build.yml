@@ -1,0 +1,58 @@
+name: Build single-file Christmas tree and publish to Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout site repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Clone build source repo (LUCK-8888/xmas-tree)
+        run: git clone --depth 1 https://github.com/LUCK-8888/xmas-tree.git src
+
+      - name: Fetch upstream project
+        run: git clone --depth 1 https://github.com/tongzhoubao/particle-christmas-tree.git work
+
+      - name: Build bundles
+        run: |
+          cd work
+          git apply --whitespace=nowarn ../src/overlay/modifications.patch
+          npm install --ignore-scripts --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund esbuild@0.28.2 fflate
+          mkdir -p ../out ../site
+          ./node_modules/.bin/esbuild src/main.ts --bundle --minify --format=esm --target=es2017 --outdir=../out --entry-names=main --loader:.woff2=dataurl --loader:.woff=dataurl --define:import.meta.env.BASE_URL='"./"'
+          ./node_modules/.bin/esbuild src/camera/handWorker.ts --bundle --minify --format=iife --target=es2017 --outfile=../out/worker.js
+          cd ..
+          python3 src/scripts/make_single.py work out site/index.html
+          ls -lh site/index.html
+
+      - name: Commit built page to main
+        run: |
+          cp site/index.html index.html
+          git config user.email "actions@github.com"
+          git config user.name "github-actions"
+          git add -f index.html
+          git commit -m "publish single-file christmas tree" || echo "nothing to commit"
+          git push
