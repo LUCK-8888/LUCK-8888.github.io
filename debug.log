@@ -1,0 +1,12 @@
++ git fetch origin
++ git checkout --detach 9bb5d73f81aa4e60edc9d78cf080bafcb163aa31
+HEAD is now at 9bb5d73 publish single-file christmas tree
++ git show origin/main:.github/workflows/build.yml
++ git add .github/workflows/build.yml
++ git commit -m 'restore pre-photo site without user-photos'
+[detached HEAD 2f29ff7] restore pre-photo site without user-photos
+ 1 file changed, 24 insertions(+), 36 deletions(-)
++ git push --force origin HEAD:refs/heads/main
+To https://github.com/LUCK-8888/LUCK-8888.github.io
+ + 153a0cb...2f29ff7 HEAD -> main (forced update)
+code=0
