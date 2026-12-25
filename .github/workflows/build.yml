@@ -39,6 +39,7 @@ jobs:
         run: |
           cd work
           git apply --whitespace=nowarn ../src/overlay/modifications.patch
+          git apply --whitespace=nowarn ../src/overlay/guest.patch
           npm install --ignore-scripts --no-audit --no-fund
           npm install --no-save --no-audit --no-fund esbuild@0.28.2 fflate
           mkdir -p ../out ../site
@@ -54,5 +55,5 @@ jobs:
           git config user.email "actions@github.com"
           git config user.name "github-actions"
           git add -f index.html
-          git commit -m "publish single-file christmas tree" || echo "nothing to commit"
+          git commit -m "publish single-file christmas tree (guest mode)" || echo "nothing to commit"
           git push
