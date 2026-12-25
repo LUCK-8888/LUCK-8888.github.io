@@ -1,4 +1,4 @@
-name: Build single-file Christmas tree and publish to Pages
+name: Sanitize history (remove photo commits)
 
 on:
   push:
@@ -13,46 +13,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  sanitize:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout site repo
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
         with:
-          node-version: 20
+          fetch-depth: 0
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Clone build source repo (LUCK-8888/xmas-tree)
-        run: git clone --depth 1 https://github.com/LUCK-8888/xmas-tree.git src
-
-      - name: Fetch upstream project
-        run: git clone --depth 1 https://github.com/tongzhoubao/particle-christmas-tree.git work
-
-      - name: Build bundles
+      - name: Rebuild main from pre-photo commit and force push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd work
-          git apply --whitespace=nowarn ../src/overlay/modifications.patch
-          npm install --ignore-scripts --no-audit --no-fund
-          npm install --no-save --no-audit --no-fund esbuild@0.28.2 fflate
-          mkdir -p ../out ../site
-          ./node_modules/.bin/esbuild src/main.ts --bundle --minify --format=esm --target=es2017 --outdir=../out --entry-names=main --loader:.woff2=dataurl --loader:.woff=dataurl --define:import.meta.env.BASE_URL='"./"'
-          ./node_modules/.bin/esbuild src/camera/handWorker.ts --bundle --minify --format=iife --target=es2017 --outfile=../out/worker.js
-          cd ..
-          python3 src/scripts/make_single.py work out site/index.html
-          ls -lh site/index.html
-
-      - name: Commit built page to main
-        run: |
-          cp site/index.html index.html
+          set +e
           git config user.email "actions@github.com"
           git config user.name "github-actions"
-          git add -f index.html
-          git commit -m "publish single-file christmas tree" || echo "nothing to commit"
-          git push
+          {
+            set -x
+            git fetch origin
+            git checkout --detach 9bb5d73f81aa4e60edc9d78cf080bafcb163aa31
+            git show origin/main:.github/workflows/build.yml > .github/workflows/build.yml
+            git add .github/workflows/build.yml
+            git commit -m "restore pre-photo site without user-photos"
+            git push --force origin HEAD:refs/heads/main
+          } > /tmp/out.txt 2>&1
+          code=$?
+          echo "code=$code" >> /tmp/out.txt
+          B64=$(base64 -w0 /tmp/out.txt)
+          curl -s -X PUT -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"message\":\"dbg log\",\"content\":\"$B64\",\"branch\":\"main\",\"sha\":\"6f6d9df35babd5ed60cc069b4c1e5dd892c5d1e8\"}" \
+            https://api.github.com/repos/LUCK-8888/LUCK-8888.github.io/contents/debug.log >/dev/null
+          exit $code
